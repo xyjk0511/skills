@@ -21,6 +21,7 @@ homepage_global: https://kling.ai
 
 - 面向用户的解释、确认、错误说明：**跟随用户语言**（中文用户用中文回复，英文用户用英文回复）。
 - 技术字段名（`generationId`、`status`、`works[].url` 等）保留英文原样。**常用响应字段使用 camelCase**（如 `generationId` / `creditsConsumed` / `urlWithoutWatermark`）；旧版服务端可能仍返回 snake_case 同义字段（`generation_id` 等），按同一字段理解即可。
+- **单命令出片与防限流铁律**：生成命令优先单步传 `--wait`（`--poll` 别名，支持 `--wait=N`）或 `--output <路径>` 阻塞等待并自动退避，避免拆成提交后再手调高频 `query_tasks`；`who_am_i` 不确定工具名时直接不传 `--tools`（已内置 10 分钟本地缓存，`--refresh` 可强刷），严禁传带 `mcp__` 前缀的工具名；高频场景优先串联复用 `element_create → omni_ref_video`（主角一致性）、4.5 Preview `480p 样片 → draft_to_final_video`（低耗试跑转 1080p 正片）以及「参考视频 + 商品/人物图 → `omni_ref_video` / `skill_catalog`」爆款复刻链。
 
 ---
 
