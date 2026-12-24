@@ -113,9 +113,17 @@ else
 fi
 
 echo "[kling] Installed ${PKG}."
+if [ "$MODE" = "plugin" ]; then
+  PLUGIN_INSTALLER="${BIN_DIR}/plugin-${REGION}"
+  if [ -x "$PLUGIN_INSTALLER" ]; then
+    "$PLUGIN_INSTALLER" install
+  fi
+fi
 INSTALLED_BIN="${BIN_DIR}/${BIN}"
 if [ -x "$INSTALLED_BIN" ]; then
   "$INSTALLED_BIN" --version || true
+elif [ -x "${HOME}/.kling/bin/${BIN}" ]; then
+  "${HOME}/.kling/bin/${BIN}" --version || true
 elif command -v "$BIN" >/dev/null 2>&1; then
   "$BIN" --version || true
 fi
