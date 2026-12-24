@@ -21,7 +21,6 @@ homepage_global: https://kling.ai
 
 - 面向用户的解释、确认、错误说明：**跟随用户语言**（中文用户用中文回复，英文用户用英文回复）。
 - 技术字段名（`generationId`、`status`、`works[].url` 等）保留英文原样。**常用响应字段使用 camelCase**（如 `generationId` / `creditsConsumed` / `urlWithoutWatermark`）；旧版服务端可能仍返回 snake_case 同义字段（`generation_id` 等），按同一字段理解即可。
-- **单命令出片与防限流铁律**：生成命令优先单步传 `--wait`（`--poll` 别名，支持 `--wait=N`）或 `--output <路径>` 阻塞等待并自动退避，避免拆成提交后再手调高频 `query_tasks`；`who_am_i` 不确定工具名时直接不传 `--tools`（已内置 10 分钟本地缓存，`--refresh` 可强刷），严禁传带 `mcp__` 前缀的工具名；高频场景优先串联复用 `element_create → omni_ref_video`（主角一致性）、4.5 Preview `480p 样片 → draft_to_final_video`（低耗试跑转 1080p 正片）以及「参考视频 + 商品/人物图 → `omni_ref_video` / `skill_catalog`」爆款复刻链。
 
 ---
 
@@ -433,9 +432,9 @@ kling motion_control --model <model> --image ./subject.png --video ./motion.mp4 
 2. 从响应中取 **`generationId`**（一次提交对应一个 generationId）和 `creditsConsumed`。
 3. **立即告诉用户**：任务已提交，消耗多少灵感值，正在开始轮询。
 
-> **可选一步出结果与自动落盘**：提交命令支持 `--poll [N]`（裸写 `--poll` 图片/音频默认 `120s`、视频类默认 `600s`，内部采用 `2s→8s` 渐进退避并在遇到 429 限流时自动退避重试），以及 `--output <路径或目录>`（自动开启轮询并在完成后下载到本地，`--no-watermark` 优先下载无水印原件），适合非交互/批处理。超时或下载失败均不会取消任务且不授权重投，可用原 `generationId` 继续查询或补下。**交互式实时反馈场景仍优先用第 2 步逐次查询**。
+> **推荐一步出结果与自动落盘（防限流优先）**：提交命令支持 `--poll [N]`（裸写 `--poll` 图片/音频默认 `120s`、视频类默认 `600s`，`>=0.5.12` 内置图片 `2s→8s` / 视频 `5s→15s` 分级轮询与 429 指数退避），以及 `--output <路径或目录>`（自动开启轮询并在完成后下载到本地，`--no-watermark` 优先下载无水印原件）。优先使用 `--poll` / `--output` 减少高频手工轮询；超时或下载失败均不会取消任务且不授权重投，可用原 `generationId` 继续查询或补下。
 
-### 第 2 步：逐次轮询并实时报告状态变化
+### 第 2 步：手动轮询并报告状态变化（仅在未用 `--poll` / `--output` 时）
 
 用 `query_tasks <generationId>`（批量任务可一次传多个 ID：`query_tasks <id1> <id2> ... [--poll] [--output <目录>]`）查询（**必须使用提交返回的 generationId**，不得捏造）：
 
@@ -444,7 +443,7 @@ kling motion_control --model <model> --image ./subject.png --video ./motion.mp4 
    - `RUNNING` / `processing` → "生成中…"（首次进入时报告）
    - `COMPLETED` / `PARTIAL_COMPLETED` / `succeed` → 按下方规则展示已完成作品。
    - `FAILED` / `CANCELLED` / 其他异常终态 → 立即告知用户并询问是否重试。
-2. 中间态等待约 **2–3 秒**后重试；每 3–4 次轮询给用户一个简短更新，避免以为卡住。
+2. 严控轮询频率以防触发限流：图片/音频间隔约 **5–8 秒**，视频任务间隔 **10–15 秒**；若遇到 `RateLimitExceeded` / 429，必须停等 **≥20 秒**后再查。每 2–3 次轮询给用户一个简短更新。
 3. 最多轮询 **15 分钟**，超时则告知用户并**询问是否继续等待或放弃**，不得静默结束。
 
 ### 第 3 步：结果展示
@@ -466,6 +465,12 @@ kling motion_control --model <model> --image ./subject.png --video ./motion.mp4 
 |----------|----------|
 | 文生图 | 约 20–60 秒 |
 | 文生视频 | 约 2–8 分钟 |
+
+### 高频串联创作场景（须经用户确认参数与额度后执行）
+
+- **角色/主角一致性**：先用 `element_create`（或 `element_list` / `element_get`）取得主体 `id` 与 `type`，再在 `omni_ref_video` 中通过 `--elements '[{"id":"ELEMENT_ID","bindName":"Alice","type":"image"}]'` 锁定主角跨镜一致。
+- **可灵 4.5 Preview 低耗试跑转正片**：先以 `480p` 样片模式快速验证镜头与口型，满意后用 `draft_to_final_video --model kling-video-v4_5_preview --source_work <workRef> --poll` 一键升 1080p 正片。
+- **爆款视频一键复刻**：用户提供爆款参考视频 + 商品/人物图时，优先查 `skill_catalog` 匹配官方流程，或直接走 `omni_ref_video --poll` 复刻运镜与节奏。
 
 ---
 
