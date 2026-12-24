@@ -29,6 +29,7 @@ If the user explicitly wants auto-registration across 75+ Coding Agent hosts (Cl
 ```bash
 curl -fsSL https://raw.githubusercontent.com/klingai-tech/skills/main/install.sh | sh -s -- --region <global|cn> --plugin
 ```
+(Plugin `>= 1.3.24` also supports `kling-plugin doctor --fix` to auto-repair stale/broken managed Skills while preserving unmanaged directories.)
 
 If global `npm install -g` fails specifically with a permission error (`EACCES`/`EPERM`), `install.sh` automatically falls back to `$HOME/.local`.
 
@@ -57,7 +58,7 @@ kling who_am_i
 
 ## Popular Workflows (Only After User Requests & Approves Generation)
 
-Prefer single-command `--poll` (or `--output <path>`) so the CLI handles calm polling (`5s→15s` for video) and rate-limit backoff automatically instead of manual `query_tasks` loops:
+Prefer single-command `--poll` (or `--wait` on CLI `>= 0.5.13` / Plugin `>= 1.3.24`, or `--output <path>`) so the CLI handles calm polling (`5s→15s` for video) and rate-limit backoff automatically instead of manual `query_tasks` loops:
 - **Kling 4.5 Preview Draft → Final**: Iterate in 480p Draft Mode with `text_to_video` / `image_to_video --model kling-video-v4_5_preview ... --poll`, then upgrade the winner to 1080p:
   ```bash
   kling draft_to_final_video --model kling-video-v4_5_preview --source_work <workRef> --poll
